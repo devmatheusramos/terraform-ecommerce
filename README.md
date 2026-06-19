@@ -20,45 +20,49 @@ Este repositório contém o código Terraform que provisiona uma arquitetura de 
 
 ## Arquitetura
 
-```
-┌─────────────────────────────────────────────────────────────┐
-│                    INTERNET / USUÁRIOS                       │
-└───────────────────────────┬─────────────────────────────────┘
-                            │
-┌───────────────────────────▼─────────────────────────────────┐
-│                   SEGURANÇA + CDN                           │
-│                                                             │
-│   Route 53 ──────► CloudFront ──────► WAF + ALB            │
-│   (DNS + failover)  (CDN global)      (firewall + LB)      │
-└───────────────────────────┬─────────────────────────────────┘
-                            │
-┌───────────────────────────▼─────────────────────────────────┐
-│                   REDE PRIVADA (VPC)                        │
-│                                                             │
-│   ┌─── AZ-1 (us-east-1a) ───┐  ┌─── AZ-2 (us-east-1b) ───┐│
-│   │   NAT Gateway           │  │   NAT Gateway            ││
-│   │   EC2 Linux (1-3 inst.) │  │   EC2 Linux (1-3 inst.)  ││
-│   │   Security Group        │  │   Security Group         ││
-│   │   Porta 80/443 via ALB  │  │   Porta 80/443 via ALB   ││
-│   └─────────────────────────┘  └──────────────────────────┘│
-│              min 3 / max 6 instâncias (Auto Scaling)        │
-└───────────────────────────┬─────────────────────────────────┘
-                            │
-┌───────────────────────────▼─────────────────────────────────┐
-│                   BANCO DE DADOS (Multi-AZ)                 │
-│                                                             │
-│   RDS Aurora Primário ──réplica──► RDS Aurora Réplica      │
-│   MySQL — AZ-1 (escrita)           MySQL — AZ-2 (leitura)  │
-│                                                             │
-│   Redis Cache (ElastiCache)                                 │
-└───────────────────────────┬─────────────────────────────────┘
-                            │
-┌───────────────────────────▼─────────────────────────────────┐
-│                   SERVIÇOS GERENCIADOS                      │
-│                                                             │
-│   IAM Roles        CloudWatch       S3          AWS Backup  │
-│   (acesso DB)      (logs+alertas)   (assets)    (snapshots) │
-└─────────────────────────────────────────────────────────────┘
+```mermaid
+flowchart TD
+    Users(["🌐 Internet / Usuários"])
+
+    subgraph CDN["🔒 Segurança + CDN"]
+        R53["Route 53\nDNS + Failover"]
+        CF["CloudFront\nCDN Global"]
+        WAF["WAF + ALB\nFirewall + Load Balancer"]
+        R53 --> CF --> WAF
+    end
+
+    subgraph VPC["🟠 Rede Privada — VPC"]
+        subgraph AZ1["AZ-1 · us-east-1a"]
+            NAT1["NAT Gateway"]
+            EC2_1["EC2 Linux\nAuto Scaling (1–3)\nSG: porta 80/443"]
+        end
+        subgraph AZ2["AZ-2 · us-east-1b"]
+            NAT2["NAT Gateway"]
+            EC2_2["EC2 Linux\nAuto Scaling (1–3)\nSG: porta 80/443"]
+        end
+        ASG(["⚖️ Auto Scaling Group\nmin 3 · max 6 instâncias"])
+    end
+
+    subgraph DB["🟢 Banco de Dados — Multi-AZ"]
+        AURORA_P[("RDS Aurora MySQL\nPrimário — AZ-1\nEscrita")]
+        AURORA_R[("RDS Aurora MySQL\nRéplica — AZ-2\nFailover automático")]
+        REDIS["Redis\nElastiCache\nCache"]
+        AURORA_P -- "réplica contínua" --> AURORA_R
+    end
+
+    subgraph MGD["⚙️ Serviços Gerenciados"]
+        IAM["IAM Roles\nEC2 lê/escreve DB"]
+        CW["CloudWatch\nLogs + Alertas"]
+        S3["S3 Bucket\nAssets + Backups"]
+        BAK["AWS Backup\nSnapshots + DR"]
+    end
+
+    Users --> CDN
+    WAF --> AZ1
+    WAF --> AZ2
+    AZ1 & AZ2 -.-> ASG
+    VPC --> DB
+    DB --> MGD
 ```
 
 ---
