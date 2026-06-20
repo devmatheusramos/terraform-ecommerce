@@ -1,0 +1,24 @@
+{
+  "name": "terraform-ecommerce",
+  "version": "1.0.0",
+  "description": "> Infraestrutura como código (IaC) com Terraform para uma plataforma de e-commerce em AWS com alta disponibilidade, escalabilidade automática e recuperação de desastres.",
+  "main": "gerar_doc.js",
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/devmatheusramos/terraform-ecommerce.git"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "commonjs",
+  "bugs": {
+    "url": "https://github.com/devmatheusramos/terraform-ecommerce/issues"
+  },
+  "homepage": "https://github.com/devmatheusramos/terraform-ecommerce#readme",
+  "dependencies": {
+    "docx": "^9.7.1"
+  }
+}

@@ -1,0 +1,32 @@
+# Terraform state
+*.tfstate
+*.tfstate.*
+*.tfstate.backup
+.terraform/
+.terraform.lock.hcl
+terraform.tfplan
+tfplan
+
+# Variáveis sensíveis
+*.tfvars
+*.tfvars.json
+!example.tfvars
+
+# Credenciais e segredos
+*.pem
+*.key
+.env
+.env.*
+
+# Node (gerar_doc.js)
+node_modules/
+package-lock.json
+
+# OS
+.DS_Store
+Thumbs.db
+
+# IDEs
+.vscode/
+.idea/
+*.swp
