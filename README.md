@@ -25,30 +25,26 @@ flowchart TD
     Users(["🌐 Internet / Usuários"])
 
     subgraph CDN["🔒 Segurança + CDN"]
-        direction TB
         R53["Route 53"]
-        subgraph CF_BOX["CloudFront"]
-            CF["CloudFront Distribution"]
-            WAF["WAF — Web ACL\n(filtra requisições aqui)"]
-        end
-        S3["S3 Bucket\nAssets estáticos"]
-        R53 --> CF_BOX
-        CF_BOX -- "origem estática" --> S3
+        CF["CloudFront\n+ AWS WAF"]
+        ALB["Application Load Balancer"]
+        R53 --> CF --> ALB
     end
 
-    ALB["⚖️ Application Load Balancer"]
+    S3["S3 Bucket\nAssets + Backups"]
+    IAM["IAM Roles"]
 
-    subgraph VPC["🟠 Rede Privada — VPC  ·  min 3 / max 6 instâncias Auto Scaling"]
+    subgraph VPC["🟠 VPC — Rede Privada · Auto Scaling Group · min 3 / max 6 instâncias"]
         subgraph AZ1["AZ-1 · us-east-1a"]
             direction TB
-            NAT1["NAT Gateway"]
-            EC2_1["EC2 Linux · Auto Scaling 1–3"]
+            NAT1["NAT Gateway\nPublic Subnet"]
+            EC2_1["EC2 Linux 1–3\nPrivate Subnet App"]
             SG1["Security Group · Porta 80/443"]
         end
         subgraph AZ2["AZ-2 · us-east-1b"]
             direction TB
-            NAT2["NAT Gateway"]
-            EC2_2["EC2 Linux · Auto Scaling 1–3"]
+            NAT2["NAT Gateway\nPublic Subnet"]
+            EC2_2["EC2 Linux 1–3\nPrivate Subnet App"]
             SG2["Security Group · Porta 80/443"]
         end
     end
@@ -56,29 +52,23 @@ flowchart TD
     subgraph DB["🟢 Banco de Dados — Multi-AZ"]
         AURORA_P[("RDS Aurora MySQL\nPrimário — AZ-1 · Escrita")]
         AURORA_R[("RDS Aurora MySQL\nRéplica — AZ-2 · Failover auto")]
-        REDIS["Redis Cache\nElastiCache"]
+        REDIS["Redis\nCache"]
         AURORA_P -. "réplica" .-> AURORA_R
     end
 
-    IAM["🔑 IAM Role\nEC2 lê/escreve DB"]
-    CW["📊 CloudWatch\nLogs + Alertas"]
-    BAK["💾 AWS Backup\nSnapshots + DR"]
+    subgraph MGD["⚙️ Serviços Gerenciados"]
+        direction LR
+        BAK["AWS Backup"]
+        CW["CloudWatch\nLogs + alertas"]
+    end
 
     Users --> CDN
-    CDN --> ALB
+    S3 -- "origem estática" --> CF
     ALB --> AZ1
     ALB --> AZ2
-    EC2_1 -- "IAM Role (r/w)" --> AURORA_P
-    EC2_2 -- "IAM Role (r/w)" --> AURORA_P
-    EC2_1 --> REDIS
-    EC2_2 --> REDIS
-    IAM -- "política de acesso" --> AURORA_P
-    IAM -.-> EC2_1
-    IAM -.-> EC2_2
-    AURORA_P --> BAK
-    EC2_1 -- "logs/métricas" --> CW
-    EC2_2 -- "logs/métricas" --> CW
-    AURORA_P -- "logs/métricas" --> CW
+    IAM -.-> VPC
+    VPC -- "EC2 lê/escreve DB" --> DB
+    DB --> MGD
 ```
 
 ---
